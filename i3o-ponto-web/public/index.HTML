@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>I3O - Business Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { background: radial-gradient(circle at top right, #0f172a, #020617); font-family: 'Plus Jakarta Sans', sans-serif; min-height: 100vh; color: white; }
+        .glass-card { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .btn-punch-in { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .btn-punch-out { background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%); }
+        .btn-locked { opacity: 0.15; filter: grayscale(1); pointer-events: none; }
+        .neo-click:active { transform: scale(0.96); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+    </style>
+</head>
+<body>
+
+    <div id="login-page" class="min-h-screen flex flex-col items-center justify-center p-6">
+        <div class="w-full max-w-sm space-y-8 text-center">
+            <span class="text-6xl font-extrabold text-blue-500 tracking-tighter italic">I3O</span>
+            <div class="glass-card p-8 rounded-[2.5rem] space-y-4">
+                <input type="text" id="user-input" class="w-full bg-slate-900/50 border border-white/5 rounded-2xl p-4 text-white outline-none focus:border-blue-500" placeholder="Utilizador">
+                <input type="password" id="pass-input" class="w-full bg-slate-900/50 border border-white/5 rounded-2xl p-4 text-white outline-none focus:border-blue-500" placeholder="Palavra-passe">
+                <button onclick="login()" class="w-full neo-click bg-blue-600 py-5 rounded-2xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-blue-600/20">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboard" class="hidden min-h-screen pb-24">
+        <nav class="glass-card sticky top-0 z-50 p-5 flex justify-between items-center">
+            <div>
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Sessão Ativa</p>
+                <h2 id="display-nome" class="text-lg font-extrabold">--</h2>
+            </div>
+            <button onclick="location.reload()" class="text-red-500 text-[10px] font-black uppercase bg-red-500/10 px-3 py-2 rounded-lg">Sair</button>
+        </nav>
+
+        <main id="tab-ponto" class="p-6 max-w-md mx-auto space-y-6">
+            <div class="glass-card rounded-[3rem] p-10 text-center">
+                <div id="clock" class="text-6xl font-black tracking-tighter">00:00:00</div>
+                <div id="role-label" class="text-blue-500 text-[10px] font-black uppercase mt-2 tracking-[0.4em]">--</div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4">
+                <button id="btn-entrada" onclick="registarPonto('ENTRADA')" class="neo-click btn-punch-in h-28 rounded-[2rem] flex items-center px-8 text-left">
+                    <span class="text-3xl font-black italic">ENTRADA</span>
+                </button>
+                <button id="btn-saida" onclick="registarPonto('SAÍDA')" class="neo-click btn-punch-out h-28 rounded-[2rem] flex items-center px-8 text-left">
+                    <span class="text-3xl font-black italic">SAÍDA</span>
+                </button>
+            </div>
+
+            <div class="glass-card p-6 rounded-[2rem] text-center">
+                <p id="status-msg" class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Sincronizando...</p>
+                <p id="status-date" class="text-xs font-bold text-blue-500 mt-1 italic">--</p>
+            </div>
+        </main>
+
+        <main id="tab-admin" class="hidden p-6 max-w-xl mx-auto space-y-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-2xl font-black italic uppercase">Registos Gerais</h2>
+                <input type="date" id="filtro-data" onchange="renderizarTabelaAdmin()" class="bg-blue-600/10 text-blue-500 font-bold p-2 rounded-xl text-xs outline-none border border-blue-500/20">
+            </div>
+
+            <div class="glass-card rounded-[2rem] overflow-hidden">
+                <div class="overflow-x-auto no-scrollbar">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-white/5 text-[9px] uppercase font-black text-slate-500">
+                            <tr>
+                                <th class="p-4">Nome</th>
+                                <th class="p-4">Entrada</th>
+                                <th class="p-4">Saída</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-admin-corpo" class="divide-y divide-white/5"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button onclick="exportarExcel()" class="w-full py-4 glass-card rounded-2xl font-bold text-emerald-500 text-sm flex items-center justify-center gap-2">
+                Exportar CSV (Excel)
+            </button>
+        </main>
+
+        <div id="admin-nav" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-sm glass-card rounded-full p-2 flex justify-around shadow-2xl border-white/20">
+            <button onclick="switchTab('ponto')" class="flex-1 py-3 font-bold text-xs uppercase tracking-widest text-blue-500">Ponto</button>
+            <div class="w-px h-6 bg-white/10 self-center"></div>
+            <button onclick="switchTab('admin')" class="flex-1 py-3 font-bold text-xs uppercase tracking-widest text-slate-500">Gestão</button>
+        </div>
+    </div>
+
+    <script>
+        let user = null;
+        const API_URL = '/api/ponto'; // Rota definida no netlify.toml
+        const equipa = {
+            "123": { nome: "Pedro Pereira", role: "ADMIN", pass: "123" },
+            "andre": { nome: "André Silva", role: "USER", pass: "123" }
+        };
+
+        // LOGIN
+        function login() {
+            const u = document.getElementById('user-input').value.trim().toLowerCase();
+            const p = document.getElementById('pass-input').value;
+            if (equipa[u] && equipa[u].pass === p) {
+                user = equipa[u];
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                document.getElementById('display-nome').innerText = user.nome;
+                document.getElementById('role-label').innerText = user.role;
+                document.getElementById('filtro-data').value = new Date().toISOString().split('T')[0];
+                
+                if(user.role === 'ADMIN') document.getElementById('admin-nav').classList.remove('hidden');
+                
+                atualizarBotoes();
+                renderizarTabelaAdmin();
+            } else { alert("Acesso Negado."); }
+        }
+
+        // TROCAR ABAS
+        function switchTab(tab) {
+            document.getElementById('tab-ponto').classList.toggle('hidden', tab !== 'ponto');
+            document.getElementById('tab-admin').classList.toggle('hidden', tab !== 'admin');
+        }
+
+        // REGISTAR PONTO NO NEON
+        async function registarPonto(tipo) {
+            const agora = new Date();
+            const payload = {
+                nome: user.nome,
+                tipo: tipo,
+                dataISO: agora.toISOString().split('T')[0],
+                hora: agora.toLocaleTimeString('pt-PT'),
+                dataTexto: agora.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    alert(`${tipo} registada com sucesso!`);
+                    atualizarBotoes();
+                    if(user.role === 'ADMIN') renderizarTabelaAdmin();
+                }
+            } catch (error) {
+                alert("Erro ao comunicar com o servidor.");
+            }
+        }
+
+        // ATUALIZAR ESTADO DOS BOTÕES
+        async function atualizarBotoes() {
+            const hoje = new Date().toISOString().split('T')[0];
+            try {
+                const response = await fetch(`${API_URL}?data=${hoje}`);
+                const db = await response.json();
+                
+                const meusHoje = db.filter(r => r.nome === user.nome);
+                const ultimo = meusHoje[meusHoje.length - 1];
+
+                const btnSaida = document.getElementById('btn-saida');
+                if (!ultimo || ultimo.tipo === 'SAÍDA') {
+                    btnSaida.classList.add('btn-locked');
+                    document.getElementById('status-msg').innerText = ultimo ? "Última Saída: " + ultimo.hora : "Aguardando Entrada";
+                    document.getElementById('status-date').innerText = ultimo ? ultimo.data_texto : "Inicie o turno";
+                } else {
+                    btnSaida.classList.remove('btn-locked');
+                    document.getElementById('status-msg').innerText = "Entrada Ativa: " + ultimo.hora;
+                    document.getElementById('status-date').innerText = ultimo.data_texto;
+                }
+            } catch (error) {
+                console.error("Erro ao carregar estado.");
+            }
+        }
+
+        // RENDERIZAR TABELA ADMIN (BUSCANDO DO NEON)
+        async function renderizarTabelaAdmin() {
+            if (user.role !== 'ADMIN') return;
+            const filtro = document.getElementById('filtro-data').value;
+            
+            try {
+                const response = await fetch(`${API_URL}?data=${filtro}`);
+                const filtrados = await response.json();
+                
+                const agrupado = {};
+                filtrados.forEach(r => {
+                    if(!agrupado[r.nome]) agrupado[r.nome] = { entrada: '--:--', saida: '--:--' };
+                    if(r.tipo === 'ENTRADA') agrupado[r.nome].entrada = r.hora;
+                    if(r.tipo === 'SAÍDA') agrupado[r.nome].saida = r.hora;
+                });
+
+                document.getElementById('tabela-admin-corpo').innerHTML = Object.entries(agrupado).map(([nome, p]) => `
+                    <tr>
+                        <td class="p-4 font-bold text-white uppercase text-[11px]">${nome}</td>
+                        <td class="p-4 text-emerald-400 font-mono font-bold">${p.entrada}</td>
+                        <td class="p-4 text-rose-400 font-mono font-bold">${p.saida}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="3" class="p-10 text-center text-slate-600 text-xs">Sem registos nesta data</td></tr>';
+            } catch (error) {
+                console.error("Erro ao carregar tabela.");
+            }
+        }
+
+        // EXPORTAR CSV
+        async function exportarExcel() {
+            const response = await fetch(API_URL);
+            const db = await response.json();
+            
+            let csv = "NOME;DATA_ISO;TIPO;HORA\n";
+            db.forEach(r => csv += `${r.nome};${r.data_iso};${r.tipo};${r.hora}\n`);
+            
+            const blob = new Blob(["\ufeff", csv], { type: 'text/csv' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "Relatorio_I3O_Neon.csv";
+            link.click();
+        }
+
+        // RELÓGIO
+        setInterval(() => {
+            const c = document.getElementById('clock');
+            if(c) c.innerText = new Date().toLocaleTimeString('pt-PT');
+        }, 1000);
+    </script>
+</body>
+</html>
